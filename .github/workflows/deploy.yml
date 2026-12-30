@@ -32,7 +32,9 @@ jobs:
             if [ ! -f .env ]; then
               cp .env.example .env
             fi
-            docker compose up -d --build
+            docker compose build
+            docker compose up -d
+            docker images
             docker compose ps
           EOF
 
