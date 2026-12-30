@@ -1,0 +1,41 @@
+name: Deploy LogWatch to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key.pem
+          chmod 600 ~/.ssh/deploy_key.pem
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key.pem "$EC2_USER@$EC2_HOST" << 'EOF'
+            set -e
+            if [ ! -d "$HOME/logwatch/.git" ]; then
+              git clone https://github.com/andreann26/logwatch.git "$HOME/logwatch"
+            fi
+            cd "$HOME/logwatch"
+            git pull origin main
+            if [ ! -f .env ]; then
+              cp .env.example .env
+            fi
+            docker compose up -d --build
+            docker compose ps
+          EOF
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key.pem
